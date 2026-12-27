@@ -1,9 +1,12 @@
 name: zevio-keepalive
 
+# 只在白天保活（UTC 00:00-15:55 = 北京时间 08:00-23:55），夜间让 Render 免费实例休眠。
+# 免费额度按「醒着的小时数」算：全天保活 ≈ 744h/月，会顶到 750h 上限；
+# 白天保活 ≈ 496h/月，留出余量。夜间首访会有一次 30-50s 冷启动。
 on:
   schedule:
-    - cron: '*/5 * * * *'
-    - cron: '0 0 * * *'
+    - cron: '*/5 0-15 * * *'
+    - cron: '0 16 * * *'
   workflow_dispatch:
 
 permissions:
@@ -15,6 +18,7 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Ping ZEVIO Singapore
+        if: github.event.schedule != '0 16 * * *'
         run: |
           for i in 1 2 3 4; do
             code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 40 https://chaolequan-sg.onrender.com/health || true)
@@ -25,11 +29,11 @@ jobs:
           exit 1
 
       - name: Checkout for daily heartbeat
-        if: github.event.schedule == '0 0 * * *'
+        if: github.event.schedule == '0 16 * * *'
         uses: actions/checkout@v4
 
       - name: Daily heartbeat commit
-        if: github.event.schedule == '0 0 * * *'
+        if: github.event.schedule == '0 16 * * *'
         run: |
           date -u +"%Y-%m-%dT%H:%M:%SZ" > last-run.txt
           git config user.name "zevio-uptime-bot"
